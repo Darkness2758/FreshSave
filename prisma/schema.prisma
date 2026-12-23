@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String   @default("")
+  role         String   @default("CUSTOMER")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shop           Shop?
+  orders         Order[]    @relation("CustomerOrders")
+  verifiedOrders Order[]    @relation("VerifiedOrders")
+  auditLogs      AuditLog[]
+}
+
+model Shop {
+  id              String   @id @default(cuid())
+  ownerId         String   @unique
+  name            String
+  category        String
+  description     String   @default("")
+  address         String
+  neighborhood    String   @default("Ballygunge, Kolkata")
+  fssaiNumber     String   @unique
+  status          String   @default("PENDING")
+  rejectionReason String?
+  logoUrl         String?
+  closingTime     String   @default("22:00")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  listings Listing[]
+  orders   Order[]
+}
+
+model Listing {
+  id                   String   @id @default(cuid())
+  shopId               String
+  title                String
+  description          String   @default("")
+  category             String
+  isSurpriseBag        Boolean  @default(false)
+  allergens            String   @default("[]")
+  isVeg                Boolean  @default(true)
+  originalPricePaise   Int
+  discountedPricePaise Int
+  quantityTotal        Int
+  quantityAvailable    Int
+  pickupStart          DateTime
+  pickupEnd            DateTime
+  useByTime            DateTime
+  imageUrl             String?
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  shop   Shop    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([shopId])
+  @@index([isActive, pickupEnd])
+}
+
+model Order {
+  id                String    @id @default(cuid())
+  customerId        String
+  shopId            String
+  listingId         String
+  quantity          Int
+  unitPricePaise    Int
+  totalAmountPaise  Int
+  originalTotalPaise Int
+  commissionPaise   Int
+  shopEarningsPaise Int
+  pickupCode        String    @unique
+  status            String    @default("RESERVED")
+  paymentMethod     String    @default("DEMO")
+  pickupWindowStart DateTime
+  pickupWindowEnd   DateTime
+  verifiedAt        DateTime?
+  verifiedById      String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  customer   User    @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  shop       Shop    @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  listing    Listing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  verifiedBy User?   @relation("VerifiedOrders", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([shopId])
+  @@index([listingId])
+  @@index([status, pickupWindowEnd])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+}
